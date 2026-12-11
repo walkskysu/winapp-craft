@@ -2,7 +2,9 @@
 
 Windows 上的 C# / WPF 应用开发与启动平台。
 
-安装 .NET 11 SDK，将 Codex CLI 加入 PATH，并使用 `codex login` 登录。在 Windows 上运行 `npm.cmd run build:installer`，然后双击 `dist\WinAppCraftSetup.exe`。安装程序将平台安装到当前用户的 `%LOCALAPPDATA%\WinAppCraft`，并创建开始菜单快捷方式。更新前请关闭平台，再运行安装程序。
+安装 .NET 11 SDK，将 Codex CLI 加入 PATH，并使用 `codex login` 登录。在 Windows 上运行 `npm.cmd run build:installer`，然后双击 `dist\WinAppCraftSetup.exe`。安装时可以接受默认目录 `%LOCALAPPDATA%\WinAppCraft`，也可以选择其他目录。完成后可从开始菜单启动平台。
+
+打开「关于」会自动检查 GitHub Releases，包括预发布版本。发现新版后点击「下载并重启升级」，平台会校验安装包、在当前安装目录更新并重新启动，保留已有应用。
 
 点击「开发应用」，填写名称和需求。平台创建 WPF 工程，将需求通过标准输入交给 Codex，然后使用 `dotnet publish` 编译。点击应用库中的名称即可启动应用。
 

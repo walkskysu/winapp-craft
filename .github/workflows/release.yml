@@ -27,6 +27,8 @@ jobs:
         run: dotnet run --project Tests
 
       - name: Build installer
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
         run: npm.cmd run build:installer
 
       - name: Test installation and upgrade

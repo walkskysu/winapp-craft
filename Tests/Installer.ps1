@@ -9,7 +9,12 @@ try {
     }
     $root = Join-Path $stage 'custom install'
     foreach ($attempt in 1..2) {
-        $setup = Start-Process -FilePath $InstallerPath -ArgumentList "/quiet `"/dir=$root`"" -WindowStyle Hidden -Wait -PassThru
+        $arguments = "/quiet `"/dir=$root`""
+        if ($attempt -eq 2) {
+            # Exercise the handoff when the previous process has already exited.
+            $arguments += " /waitpid=$($setup.Id)"
+        }
+        $setup = Start-Process -FilePath $InstallerPath -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
         if ($setup.ExitCode) { throw "Installer failed: $($setup.ExitCode)" }
         foreach ($file in 'Platform.exe','Platform.dll','Platform.runtimeconfig.json','apps') {
             if (!(Test-Path (Join-Path $root $file))) { throw "Missing $file" }

@@ -4,6 +4,7 @@
  <DockPanel Margin="32">
   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,24">
    <Button x:Name="CreateButton" DockPanel.Dock="Right" Content="＋ 开发应用" Click="Create" Padding="18,8" Foreground="White" Background="#195849" BorderThickness="0"/>
+   <Button DockPanel.Dock="Right" Content="关于" Click="About" Padding="12,6" Margin="0,0,8,0" IsEnabled="{Binding IsEnabled, ElementName=CreateButton}"/>
    <TextBlock Text="我的应用" FontSize="28" FontWeight="SemiBold"/>
   </DockPanel>
   <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="0,16,0,0" Foreground="#415950" TextWrapping="Wrap"/>

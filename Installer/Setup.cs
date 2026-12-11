@@ -16,8 +16,29 @@ internal static class Setup
             foreach (string arg in args)
                 if (arg.StartsWith("/dir=", StringComparison.OrdinalIgnoreCase))
                     root = Path.GetFullPath(arg.Substring(5));
-            if (!quiet && MessageBox.Show("安装 WinApp Craft 到 " + root + "？", "WinApp Craft",
-                MessageBoxButtons.OKCancel) != DialogResult.OK) return 0;
+            string wait = Array.Find(args, a => a.StartsWith("/waitpid="));
+            if (wait != null)
+            {
+                int pid = int.Parse(wait.Substring(9));
+                System.Diagnostics.Process parent = null;
+                try { parent = System.Diagnostics.Process.GetProcessById(pid); }
+                catch (ArgumentException) { } // Already exited.
+                if (parent != null)
+                    using (parent)
+                        if (!parent.WaitForExit(30000)) throw new IOException("请关闭正在运行的 WinApp Craft。");
+            }
+            else if (!quiet)
+            {
+                var choice = MessageBox.Show("安装到 " + root + "？选择「否」可更改目录。", "WinApp Craft", MessageBoxButtons.YesNoCancel);
+                if (choice == DialogResult.Cancel) return 0;
+                if (choice == DialogResult.No)
+                    using (var picker = new FolderBrowserDialog())
+                    {
+                        picker.Description = "选择 WinApp Craft 安装目录";
+                        if (picker.ShowDialog() != DialogResult.OK) return 0;
+                        root = picker.SelectedPath;
+                    }
+            }
 
             Directory.CreateDirectory(Path.Combine(root, "apps"));
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("platform.zip"))
@@ -33,7 +54,8 @@ internal static class Setup
                         input.CopyTo(output);
                 }
             }
-            if (!quiet)
+            if (wait != null && !quiet) System.Diagnostics.Process.Start(Path.Combine(root, "Platform.exe"));
+            else if (!quiet)
             {
                 dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
                 dynamic shortcut = shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "WinApp Craft.lnk"));
