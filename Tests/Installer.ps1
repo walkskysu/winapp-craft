@@ -1,10 +1,15 @@
+param([string]$InstallerPath)
 $ErrorActionPreference = 'Stop'
 $stage = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid())
 try {
-    & "$PSScriptRoot\..\Installer\build.ps1" $stage
+    New-Item -ItemType Directory -Path $stage | Out-Null
+    if (!$InstallerPath) {
+        & "$PSScriptRoot\..\Installer\build.ps1" $stage
+        $InstallerPath = Join-Path $stage 'WinAppCraftSetup.exe'
+    }
     $root = Join-Path $stage 'custom install'
     foreach ($attempt in 1..2) {
-        $setup = Start-Process -FilePath (Join-Path $stage 'WinAppCraftSetup.exe') -ArgumentList "/quiet `"/dir=$root`"" -WindowStyle Hidden -Wait -PassThru
+        $setup = Start-Process -FilePath $InstallerPath -ArgumentList "/quiet `"/dir=$root`"" -WindowStyle Hidden -Wait -PassThru
         if ($setup.ExitCode) { throw "Installer failed: $($setup.ExitCode)" }
         foreach ($file in 'Platform.exe','Platform.dll','Platform.runtimeconfig.json','apps') {
             if (!(Test-Path (Join-Path $root $file))) { throw "Missing $file" }
