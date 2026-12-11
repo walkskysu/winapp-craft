@@ -26,12 +26,15 @@ jobs:
       - name: Test platform
         run: dotnet run --project Tests
 
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+
       - name: Build installer
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
         run: npm.cmd run build:installer
 
-      - name: Test installation and upgrade
+      - name: Test installation, upgrade and uninstall
         run: ./Tests/Installer.ps1 -InstallerPath ./dist/WinAppCraftSetup.exe
 
       - name: Publish tested installer
