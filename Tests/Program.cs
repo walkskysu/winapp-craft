@@ -1,5 +1,16 @@
 using Craft;
 
+var tags = new[] { "v1.2.0-rc.2", "v1.2.0-rc.10", "v1.1.9", "unversioned" };
+var releases = System.Text.Json.JsonSerializer.SerializeToElement(tags.Select(tag => new {
+    tag_name = tag, draft = false, assets = new[] { new {
+        name = "WinAppCraftSetup.exe", digest = "sha256:" + new string('a', 64)
+    } }
+}));
+if (ReleaseUpdate.Find(releases, "v1.2.0-rc.1")?.Tag != "v1.2.0-rc.10" ||
+    ReleaseUpdate.Find(releases, "v1.2.0") != null ||
+    ReleaseUpdate.Find(releases, "v1.2.0-rc.10") != null)
+    throw new Exception("Unexpected update selection or downgrade");
+
 var root = Directory.CreateTempSubdirectory("craft-tests-");
 try
 {

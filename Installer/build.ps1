@@ -5,6 +5,8 @@ try {
     $payload = Join-Path $stage 'platform'
     dotnet publish (Join-Path $PSScriptRoot '..\Platform\Platform.csproj') -c Release -o $payload -p:UseAppHost=true
     if ($LASTEXITCODE) { throw 'Platform publish failed' }
+    $releaseTag = if ($env:RELEASE_TAG) { $env:RELEASE_TAG } else { '0.0.0' }
+    Set-Content (Join-Path $payload 'release-tag.txt') $releaseTag -Encoding UTF8
     $archive = Join-Path $stage 'platform.zip'
     Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $archive
     $out = New-Item -ItemType Directory -Force $OutputDirectory

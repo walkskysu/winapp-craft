@@ -18,6 +18,8 @@ public partial class MainWindow : Window
         Closing += (_, e) => { if (!CreateButton.IsEnabled) { e.Cancel = true; Status.Text = "请等待本次开发完成后关闭窗口。"; } };
     }
 
+    private void About(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+
     private void Refresh()
     {
         try
