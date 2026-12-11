@@ -1,4 +1,7 @@
 using Craft;
+using System.IO;
+
+RequestWindowTests.Run();
 
 var tags = new[] { "v1.2.0-rc.2", "v1.2.0-rc.10", "v1.1.9", "unversioned" };
 var releases = System.Text.Json.JsonSerializer.SerializeToElement(tags.Select(tag => new {

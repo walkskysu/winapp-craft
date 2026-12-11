@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+ <PropertyGroup><UseWPF>true</UseWPF></PropertyGroup>
  <ItemGroup><ProjectReference Include="../Platform/Platform.csproj"/></ItemGroup>
 </Project>
