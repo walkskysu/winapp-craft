@@ -9,8 +9,12 @@ InstallDir "$LOCALAPPDATA\WinAppCraft"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\WinAppCraft"
 InstallDirRegKey HKCU "${UNINSTALL_KEY}" "InstallLocation"
 
+!define MUI_ICON "..\Platform\WinAppCraft.ico"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_RUN "$INSTDIR\WinAppCraft.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "启动 WinApp Craft"
+!insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
@@ -58,18 +62,27 @@ FunctionEnd
 Section
     SetOutPath "$INSTDIR"
     File /r "${PAYLOAD}\*"
+    ; Remove the files published under the former assembly name during upgrades.
+    ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "InstallLocation"
+    ${If} $0 == $INSTDIR
+        Delete "$INSTDIR\Platform.exe"
+        Delete "$INSTDIR\Platform.dll"
+        Delete "$INSTDIR\Platform.pdb"
+        Delete "$INSTDIR\Platform.deps.json"
+        Delete "$INSTDIR\Platform.runtimeconfig.json"
+    ${EndIf}
     CreateDirectory "$INSTDIR\apps"
     WriteUninstaller "$INSTDIR\Uninstall.exe"
-    CreateShortcut "$SMPROGRAMS\WinApp Craft.lnk" "$INSTDIR\Platform.exe"
+    CreateShortcut "$SMPROGRAMS\WinApp Craft.lnk" "$INSTDIR\WinAppCraft.exe"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "WinApp Craft"
-    WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\Platform.exe"
+    WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\WinAppCraft.exe"
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
     WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
     ${If} $parentPid != ""
     ${AndIf} $quiet != 1
-        Exec '"$INSTDIR\Platform.exe"'
+        Exec '"$INSTDIR\WinAppCraft.exe"'
     ${EndIf}
 SectionEnd
 

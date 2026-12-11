@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Craft;
 
@@ -32,7 +33,7 @@ public class Library(string root)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(request);
-        var directory = Directory.CreateDirectory(Path.Combine(root, Guid.NewGuid().ToString("N"))).FullName;
+        var directory = CreateProjectDirectory(name);
         try
         {
             File.WriteAllText(Path.Combine(directory, "requirements.txt"), request);
@@ -46,6 +47,45 @@ public class Library(string root)
         catch (Exception ex)
         {
             throw new InvalidOperationException($"开发失败，工程保存在 {directory}\n{ex.Message}", ex);
+        }
+    }
+
+    private string CreateProjectDirectory(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var stem = new string(name.Trim().Select(c => invalid.Contains(c) ? '_' : c).ToArray());
+        // Leave room for suffixes, edit locks and generated project files.
+        if (stem.Length > 120)
+            stem = stem[..(char.IsHighSurrogate(stem[119]) ? 119 : 120)];
+        stem = stem.TrimEnd(' ', '.');
+        if (stem.Length == 0) stem = "应用";
+        if (stem.Equals(".edits", StringComparison.OrdinalIgnoreCase) ||
+            Regex.IsMatch(stem.Split('.')[0].TrimEnd(), @"^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³])$",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            stem = "_" + stem;
+
+        var edits = Directory.CreateDirectory(Path.Combine(root, ".edits")).FullName;
+        var staging = Directory.CreateDirectory(Path.Combine(edits, Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            for (var index = 1; ; index++)
+            {
+                var leaf = index == 1 ? stem : $"{stem} ({index})";
+                var directory = Path.Combine(Path.GetFullPath(root), leaf);
+                // An edit can briefly move the original project aside.
+                if (Directory.Exists(directory) || File.Exists(directory) ||
+                    File.Exists(Path.Combine(edits, leaf + ".lock"))) continue;
+                try
+                {
+                    Directory.Move(staging, directory);
+                    return directory;
+                }
+                catch (IOException) when (Directory.Exists(directory) || File.Exists(directory)) { }
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(staging)) Directory.Delete(staging);
         }
     }
 
