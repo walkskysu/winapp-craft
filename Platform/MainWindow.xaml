@@ -8,13 +8,23 @@
    <TextBlock Text="我的应用" FontSize="28" FontWeight="SemiBold"/>
   </DockPanel>
   <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="0,16,0,0" Foreground="#415950" TextWrapping="Wrap"/>
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
-   <ItemsControl x:Name="Apps">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <ItemsControl x:Name="Apps" IsEnabled="{Binding IsEnabled, ElementName=CreateButton}">
+    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
     <ItemsControl.ItemTemplate><DataTemplate>
-     <Button Click="Launch" Padding="18,14" Margin="0,0,0,8" HorizontalContentAlignment="Stretch" Background="White" BorderBrush="#D5DEDA">
-      <DockPanel><TextBlock DockPanel.Dock="Right" Text="启动  ›" Foreground="#195849"/>
-       <TextBlock Text="{Binding Name}" FontSize="16" TextTrimming="CharacterEllipsis"/></DockPanel>
-     </Button>
+     <Border Width="210" Margin="0,0,12,12" Padding="16" Background="White"
+             CornerRadius="10" BorderThickness="1" BorderBrush="#D5DEDA">
+      <StackPanel>
+       <Image Source="{Binding Icon}" Width="44" Height="44" HorizontalAlignment="Left"/>
+       <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="16" Foreground="#172C25"
+                  FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,12,0,16"/>
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Button Content="启动" Click="Launch" Padding="8,5" Background="#195849" Foreground="White" BorderThickness="0"/>
+        <Button Grid.Column="1" Content="编辑" Click="Edit" Padding="8,5" Margin="8,0,0,0"/>
+       </Grid>
+      </StackPanel>
+     </Border>
     </DataTemplate></ItemsControl.ItemTemplate>
    </ItemsControl>
   </ScrollViewer>
