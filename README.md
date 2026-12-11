@@ -10,4 +10,30 @@ Windows 上的 C# / WPF 应用开发与启动平台。
 
 在 Windows 上运行 `npm.cmd test` 构建平台并执行测试。
 
-在 GitHub 上发布 Release（包括预发布版本）后，GitHub Actions 会在 Windows 上构建该标签对应的安装包。平台测试、首次安装和覆盖安装测试通过后，即可在该 Release 的 Assets 中下载 `WinAppCraftSetup.exe`。重新运行工作流会替换同名附件。
+## 从源码构建并发布预发布版本
+
+在装有 Git、Node.js（含 npm）和 .NET 11 SDK 的 Windows 电脑上打开 PowerShell。首次获取代码时运行：
+
+```powershell
+git clone https://github.com/walkskysu/winapp-craft.git
+cd winapp-craft
+```
+
+已有本地仓库时，进入仓库目录，运行 `git switch main` 和 `git pull --ff-only origin main`。确认工作区干净，再编译并测试：
+
+```powershell
+npm.cmd run build:installer
+npm.cmd test
+```
+
+两条命令都成功后，可在 `dist\WinAppCraftSetup.exe` 找到安装包。有标签推送权限的维护者可给刚刚验证的提交打标签。将示例值替换为尚未使用的、以 `v` 开头的版本标签：
+
+```powershell
+$tag = 'v0.2.0-rc.1'
+git tag -a $tag -m "WinApp Craft $tag"
+git push origin "refs/tags/$tag"
+```
+
+推送标签会触发 **Actions → Build release installer**。工作流在 Windows 上检出该标签，运行平台测试，重新构建安装包并测试首次安装和覆盖安装。全部通过后，打开 **Releases**，找到该标签对应的 **Pre-release**，从 **Assets** 下载 `WinAppCraftSetup.exe`。
+
+如果已有同标签的 Release，重新运行工作流会替换同名附件，并保留原有发布状态。手动发布 Release 也会触发构建和上传。
