@@ -1,0 +1,57 @@
+using Craft;
+
+var root = Directory.CreateTempSubdirectory("craft-tests-");
+try
+{
+    var library = new Library(root.FullName);
+    try
+    {
+        await library.CreateAsync("应用", "  ", _ => {});
+        throw new Exception("Blank requirements accepted");
+    }
+    catch (ArgumentException) { }
+    if (root.GetDirectories().Length != 0) throw new Exception("Invalid request created files");
+
+    foreach (var id in new[] { "ready-a", "ready-b", "unfinished", "missing-build" })
+    {
+        var folder = root.CreateSubdirectory(id);
+        if (id != "unfinished") File.WriteAllText(Path.Combine(folder.FullName, "title.txt"), "同名应用");
+        if (id != "missing-build")
+            File.WriteAllBytes(Path.Combine(folder.CreateSubdirectory("release").FullName, "CraftApp.exe"), []);
+    }
+    var apps = library.List().ToArray();
+    if (apps.Length != 2 || apps.Any(app => app.Name != "同名应用") ||
+        apps.Select(app => app.Executable).Distinct().Count() != 2)
+        throw new Exception("Catalog did not preserve independent, completed applications");
+    // Exercise the real SDK template and publish pipeline without an online agent.
+    var bin = root.CreateSubdirectory("tools").FullName;
+    var sdk = Environment.GetEnvironmentVariable("PATH").Split(Path.PathSeparator)
+        .First(path => File.Exists(Path.Combine(path, "dotnet.exe")));
+    var previousPath = Environment.GetEnvironmentVariable("PATH");
+    Environment.SetEnvironmentVariable("PATH", string.Join(Path.PathSeparator, bin, sdk, Environment.SystemDirectory));
+    try
+    {
+        var shim = Path.Combine(bin, "codex.cmd");
+        File.WriteAllText(shim, """
+            @echo off
+            "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "$f = [IO.File]::Create('received.txt'); [Console]::OpenStandardInput().CopyTo($f); $f.Dispose()"
+            exit /b %errorlevel%
+            """);
+        const string request = "显示一个带有 & 和 | 的窗口";
+        await library.CreateAsync("新应用", request, Console.WriteLine);
+        var app = library.List().Single(item => item.Name == "新应用");
+        var received = File.ReadAllText(Path.Combine(app.Directory, "received.txt"));
+        if (!received.Contains(request)) throw new Exception("Codex did not receive the request");
+        File.WriteAllText(shim, "@echo off\r\nmore > nul\r\nexit /b 7\r\n");
+        try
+        {
+            await library.CreateAsync("失败", request, Console.WriteLine);
+            throw new Exception("Failed agent was accepted");
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("退出码 7")) { }
+        if (library.List().Count() != 3) throw new Exception("Failed generation changed catalog");
+    }
+    finally { Environment.SetEnvironmentVariable("PATH", previousPath); }
+    Console.WriteLine("Catalog, validation, agent failure and WPF publish checks passed.");
+}
+finally { root.Delete(true); }

@@ -1,0 +1,13 @@
+<Window x:Class="Craft.RequestWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="开发应用" Width="520" Height="395" MinWidth="360" MinHeight="330" WindowStartupLocation="CenterOwner">
+ <DockPanel Margin="24">
+  <Label DockPanel.Dock="Top" Target="{Binding ElementName=AppName}">应用名称</Label>
+  <TextBox DockPanel.Dock="Top" x:Name="AppName" Padding="6" MaxLength="100"/>
+  <Label DockPanel.Dock="Top" Margin="0,12,0,0" Target="{Binding ElementName=Requirements}">希望应用实现哪些功能？</Label>
+  <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+   <Button IsCancel="True" Padding="14,6" Margin="0,0,8,0">取消</Button>
+   <Button Click="Submit" Padding="14,6">开始开发</Button>
+  </StackPanel>
+  <TextBox x:Name="Requirements" AcceptsReturn="True" Padding="8" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+ </DockPanel>
+</Window>
