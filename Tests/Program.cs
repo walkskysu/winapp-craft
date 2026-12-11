@@ -26,6 +26,19 @@ try
     catch (ArgumentException) { }
     if (root.GetDirectories().Length != 0) throw new Exception("Invalid request created files");
 
+    foreach (var (name, expected) in new[] {
+        ("  日程 助手  ", "日程 助手"), ("日程 助手", "日程 助手 (2)"),
+        ("收支/计划.", "收支_计划"), ("收支:计划", "收支_计划 (2)"),
+        ("NUL.txt", "_NUL.txt"), (".edits", "_.edits"), ("..", "应用")
+    })
+    {
+        // Stop after the folder is allocated, before invoking the SDK or agent.
+        try { await library.CreateAsync(name, "test", _ => throw new OperationCanceledException()); }
+        catch (InvalidOperationException ex) when (ex.InnerException is OperationCanceledException) { }
+        if (!File.Exists(Path.Combine(root.FullName, expected, "requirements.txt")))
+            throw new Exception($"Unexpected project directory for {name}");
+    }
+
     foreach (var id in new[] { "ready-a", "ready-b", "unfinished", "missing-build" })
     {
         var folder = root.CreateSubdirectory(id);
@@ -54,6 +67,7 @@ try
         const string request = "显示一个带有 & 和 | 的窗口";
         await library.CreateAsync("新应用", request, Console.WriteLine);
         var app = library.List().Single(item => item.Name == "新应用");
+        if (Path.GetFileName(app.Directory) != app.Name) throw new Exception("Project directory lost its name");
         var received = File.ReadAllText(Path.Combine(app.Directory, "received.txt"));
         if (!received.Contains(request)) throw new Exception("Codex did not receive the request");
         const string revision = "添加导出 & 预览功能";

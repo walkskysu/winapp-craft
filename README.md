@@ -2,13 +2,13 @@
 
 Windows 上的 C# / WPF 应用开发与启动平台。
 
-安装 .NET 11 SDK，将 Codex CLI 加入 PATH，并使用 `codex login` 登录。安装 NSIS 3 后，在 Windows 上运行 `npm.cmd run build:installer`，然后双击 `dist\WinAppCraftSetup.exe`。安装时可以接受默认目录 `%LOCALAPPDATA%\WinAppCraft`，也可以选择其他目录。完成后可从开始菜单启动平台。需要卸载时，在 Windows 设置的「已安装的应用」中选择 WinApp Craft；卸载会保留安装目录下已有的应用工程。
+安装 .NET 11 SDK，将 Codex CLI 加入 PATH，并使用 `codex login` 登录。安装 NSIS 3 后，在 Windows 上运行 `npm.cmd run build:installer`，然后双击 `dist\WinAppCraftSetup.exe`。安装时可以接受默认目录 `%LOCALAPPDATA%\WinAppCraft`，也可以选择其他目录。安装完成页可选择立即启动平台，以后也可通过开始菜单或安装目录下的 WinAppCraft.exe 打开。需要卸载时，在 Windows 设置的「已安装的应用」中选择 WinApp Craft；卸载会保留安装目录下已有的应用工程。
 
 打开「关于」会自动检查 GitHub Releases，包括预发布版本。发现新版后点击「下载并重启升级」，平台会校验安装包、在当前安装目录更新并重新启动，保留已有应用。
 
 点击「开发应用」，填写名称和需求。平台创建 WPF 工程，将需求通过标准输入交给 Codex，然后使用 `dotnet publish` 编译。应用库以带有独立图标的卡片展示每个应用。点击「启动」打开应用，或点击「编辑」输入新的功能需求。修改编译成功后，同一卡片即可启动新版。
 
-每个工程保存在平台安装目录下的 `apps\<独立 ID>`，包括原始需求、源代码和编译后的 `release\CraftApp.exe`。同名应用可分别保存。生成失败时，对话框会显示工程位置和错误信息。开发时使用 `dotnet run --project Platform`，应用库位于平台构建输出目录下。
+每个工程保存在平台安装目录下的 `apps\<应用名>`，包括原始需求、源代码和编译后的 `release\CraftApp.exe`。目录名会处理 Windows 文件名限制，重名时依次加上“ (2)”、“ (3)”等后缀。旧版创建的工程仍可在原目录启动和编辑。生成失败时，对话框会显示工程位置和错误信息。开发时使用 `dotnet run --project Platform`，应用库位于平台构建输出目录下。
 
 安装 NSIS 3 后，在 Windows 上运行 `npm.cmd test` 构建平台并执行测试。
 

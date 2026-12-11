@@ -28,23 +28,30 @@ try {
         }
         $setup = Start-Process -FilePath $InstallerPath -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
         if ($setup.ExitCode) { throw "Installer failed: $($setup.ExitCode)" }
-        foreach ($file in 'Platform.exe','Platform.dll','Platform.runtimeconfig.json','release-tag.txt','Uninstall.exe','apps') {
+        foreach ($file in 'WinAppCraft.exe','WinAppCraft.dll','WinAppCraft.runtimeconfig.json','release-tag.txt','Uninstall.exe','apps') {
             if (!(Test-Path (Join-Path $root $file))) { throw "Missing $file" }
         }
         $saved = Join-Path $root 'apps\existing\title.txt'
         if ($attempt -eq 1) {
             New-Item -ItemType Directory (Split-Path $saved) | Out-Null
             Set-Content $saved 'existing'
+            Set-Content (Join-Path $root 'Platform.exe') 'old launcher'
         } elseif ((Get-Content $saved) -ne 'existing') { throw 'Existing application lost' }
     }
+    if (Test-Path (Join-Path $root 'Platform.exe')) { throw 'Upgrade left the old launcher behind' }
     $entry = $hkcu.OpenSubKey($key)
+    $launcher = Join-Path $root 'WinAppCraft.exe'
     $uninstaller = Join-Path $root 'Uninstall.exe'
     if (!$entry -or $entry.GetValue('InstallLocation') -ne $root -or
+        $entry.GetValue('DisplayIcon') -ne $launcher -or
         $entry.GetValue('UninstallString') -ne ('"{0}"' -f $uninstaller)) {
         throw 'Windows uninstall registration is missing or incorrect'
     }
     $entry.Close()
     if (!(Test-Path -LiteralPath $shortcut)) { throw 'Start menu shortcut missing' }
+    if ((New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath -ne $launcher) {
+        throw 'Start menu shortcut has the wrong launcher'
+    }
     $uninstall = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
     if ($uninstall.ExitCode) { throw "Uninstaller failed: $($uninstall.ExitCode)" }
     if ((Get-Content -LiteralPath $saved) -ne 'existing') { throw 'Uninstall removed a user app' }
