@@ -2,7 +2,7 @@
 
 Windows 上的 C# / WPF 应用开发与启动平台。
 
-安装 .NET 11 SDK，将 Codex CLI 加入 PATH，并使用 `codex login` 登录。在 Windows 上运行 `npm.cmd run build:installer`，然后双击 `dist\WinAppCraftSetup.exe`。安装时可以接受默认目录 `%LOCALAPPDATA%\WinAppCraft`，也可以选择其他目录。完成后可从开始菜单启动平台。
+安装 .NET 11 SDK，将 Codex CLI 加入 PATH，并使用 `codex login` 登录。安装 NSIS 3 后，在 Windows 上运行 `npm.cmd run build:installer`，然后双击 `dist\WinAppCraftSetup.exe`。安装时可以接受默认目录 `%LOCALAPPDATA%\WinAppCraft`，也可以选择其他目录。完成后可从开始菜单启动平台。需要卸载时，在 Windows 设置的「已安装的应用」中选择 WinApp Craft；卸载会保留安装目录下已有的应用工程。
 
 打开「关于」会自动检查 GitHub Releases，包括预发布版本。发现新版后点击「下载并重启升级」，平台会校验安装包、在当前安装目录更新并重新启动，保留已有应用。
 
@@ -10,11 +10,11 @@ Windows 上的 C# / WPF 应用开发与启动平台。
 
 每个工程保存在平台安装目录下的 `apps\<独立 ID>`，包括原始需求、源代码和编译后的 `release\CraftApp.exe`。同名应用可分别保存。生成失败时，对话框会显示工程位置和错误信息。开发时使用 `dotnet run --project Platform`，应用库位于平台构建输出目录下。
 
-在 Windows 上运行 `npm.cmd test` 构建平台并执行测试。
+安装 NSIS 3 后，在 Windows 上运行 `npm.cmd test` 构建平台并执行测试。
 
 ## 从源码构建并发布预发布版本
 
-在装有 Git、Node.js（含 npm）和 .NET 11 SDK 的 Windows 电脑上打开 PowerShell。首次获取代码时运行：
+在装有 Git、Node.js（含 npm）、NSIS 3 和 .NET 11 SDK 的 Windows 电脑上打开 PowerShell。首次获取代码时运行：
 
 ```powershell
 git clone https://github.com/walkskysu/winapp-craft.git
@@ -36,6 +36,6 @@ git tag -a $tag -m "WinApp Craft $tag"
 git push origin "refs/tags/$tag"
 ```
 
-推送标签会触发 **Actions → Build release installer**。工作流在 Windows 上检出该标签，运行平台测试，重新构建安装包并测试首次安装和覆盖安装。全部通过后，打开 **Releases**，找到该标签对应的 **Pre-release**，从 **Assets** 下载 `WinAppCraftSetup.exe`。
+推送标签会触发 **Actions → Build release installer**。工作流在 Windows 上检出该标签，运行平台测试，重新构建安装包并测试首次安装、覆盖安装和卸载。全部通过后，打开 **Releases**，找到该标签对应的 **Pre-release**，从 **Assets** 下载 `WinAppCraftSetup.exe`。
 
 如果已有同标签的 Release，重新运行工作流会替换同名附件，并保留原有发布状态。手动发布 Release 也会触发构建和上传。
