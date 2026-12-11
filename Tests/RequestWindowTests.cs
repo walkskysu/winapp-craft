@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Craft;
 
 internal static class RequestWindowTests
@@ -13,6 +14,8 @@ internal static class RequestWindowTests
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             CheckDialog(submit: false);
             CheckDialog(submit: true);
+            CheckDialog(submit: true, edit: true);
+            CheckCards();
             app.Shutdown();
         });
         thread.SetApartmentState(ApartmentState.STA);
@@ -20,9 +23,48 @@ internal static class RequestWindowTests
         thread.Join();
     }
 
-    private static void CheckDialog(bool submit)
+    private static void CheckCards()
     {
-        var dialog = new RequestWindow { ShowInTaskbar = false, ShowActivated = false };
+        var window = new MainWindow { Width = 620, ShowInTaskbar = false, ShowActivated = false };
+        var catalog = (ItemsControl)window.FindName("Apps");
+        var apps = Enumerable.Range(1, 3).Select(i => new InstalledApp("同名应用", $"app-{i}")).ToArray();
+        catalog.ItemsSource = apps;
+        window.ContentRendered += (_, _) =>
+        {
+            var positions = new List<Point>();
+            foreach (var app in apps)
+            {
+                var item = (ContentPresenter)catalog.ItemContainerGenerator.ContainerFromItem(app);
+                positions.Add(item.TranslatePoint(new Point(), catalog));
+                var elements = Descendants(item).ToList();
+                if (elements.OfType<Image>().Single().Source is not DrawingImage icon || icon.Width <= 0 ||
+                    !elements.OfType<Button>().Select(button => button.Content).SequenceEqual(new[] { "启动", "编辑" }) ||
+                    elements.OfType<Button>().Any(button => !ReferenceEquals(button.DataContext, app)))
+                    throw new Exception("A card is missing its icon or its app-specific actions");
+            }
+            if (positions[1].X <= positions[0].X || positions[1].Y != positions[0].Y ||
+                positions[2].X != positions[0].X || positions[2].Y <= positions[0].Y)
+                throw new Exception("The app cards did not wrap to a second row");
+            window.Close();
+        };
+        window.ShowDialog();
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            yield return child;
+            foreach (var descendant in Descendants(child)) yield return descendant;
+        }
+    }
+
+    private static void CheckDialog(bool submit, bool edit = false)
+    {
+        var dialog = edit ? new RequestWindow(new InstalledApp("已有应用", "existing-id")) : new RequestWindow();
+        dialog.ShowInTaskbar = false;
+        dialog.ShowActivated = false;
         if (!submit)
         {
             dialog.Width = dialog.MinWidth;
@@ -45,7 +87,9 @@ internal static class RequestWindowTests
             if (!requirements.AcceptsReturn || !cancel.IsCancel)
                 throw new Exception("Multiline entry or keyboard cancellation is unavailable.");
 
-            name.Text = "读书记录";
+            if (edit && (name.Text != "已有应用" || !name.IsReadOnly || requirements.Text.Length != 0))
+                throw new Exception("Edit dialog did not target the existing app with a fresh request");
+            if (!edit) name.Text = "读书记录";
             requirements.Text = "添加书名\n记录读书笔记";
             var peer = new ButtonAutomationPeer(submit ? primary : cancel);
             ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();

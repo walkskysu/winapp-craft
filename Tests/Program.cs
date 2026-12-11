@@ -56,6 +56,37 @@ try
         var app = library.List().Single(item => item.Name == "新应用");
         var received = File.ReadAllText(Path.Combine(app.Directory, "received.txt"));
         if (!received.Contains(request)) throw new Exception("Codex did not receive the request");
+        const string revision = "添加导出 & 预览功能";
+        // Simulate an agent modifying the existing window; publish still uses the real SDK.
+        var window = Path.Combine(app.Directory, "MainWindow.xaml");
+        var originalWindow = File.ReadAllText(window);
+        File.AppendAllText(window, "\n<!-- existing project -->");
+        File.AppendAllText(Path.Combine(app.Directory, "release", "notes.txt"), "用户数据");
+        File.WriteAllText(shim, File.ReadAllText(shim).Replace("exit /b %errorlevel%",
+            """echo ^<^!-- edited window --^> >> MainWindow.xaml"""));
+        await library.EditAsync(app, revision, Console.WriteLine);
+        var editedWindow = File.ReadAllText(window);
+        var history = File.ReadAllText(Path.Combine(app.Directory, "requirements.txt"));
+        if (!editedWindow.Contains(originalWindow) || !editedWindow.Contains("existing project") ||
+            !editedWindow.Contains("edited window") || !history.Contains(request) || !history.Contains(revision) ||
+            !File.ReadAllText(Path.Combine(app.Directory, "received.txt")).Contains(revision) ||
+            File.ReadAllText(Path.Combine(app.Directory, "release", "notes.txt")) != "用户数据" ||
+            !library.List().Contains(app) || library.List().Count() != 3)
+            throw new Exception("Edit did not update the selected app in place or preserve its data");
+
+        // A partially modified project that fails compilation must never replace the installed one.
+        File.WriteAllText(shim, "@echo off\r\nmore > nul\r\necho invalid > MainWindow.xaml\r\n");
+        var assembly = Path.Combine(app.Directory, "release", "CraftApp.dll");
+        var built = File.ReadAllBytes(assembly);
+        try
+        {
+            await library.EditAsync(app, "无法编译", Console.WriteLine);
+            throw new Exception("Failed build was accepted");
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("退出码")) { }
+        if (File.ReadAllText(window) != editedWindow || File.ReadAllText(Path.Combine(app.Directory, "requirements.txt")) != history ||
+            !File.ReadAllBytes(assembly).SequenceEqual(built) || !library.List().Contains(app))
+            throw new Exception("Failed edit damaged the installed app");
         File.WriteAllText(shim, "@echo off\r\nmore > nul\r\nexit /b 7\r\n");
         try
         {

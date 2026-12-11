@@ -31,14 +31,24 @@ public partial class MainWindow : Window
         catch (Exception ex) { Status.Text = ex.Message; }
     }
 
-    private async void Create(object sender, RoutedEventArgs e)
+    private async void Create(object sender, RoutedEventArgs e) => await DevelopAsync(null);
+
+    private async void Edit(object sender, RoutedEventArgs e) =>
+        await DevelopAsync((InstalledApp)((Button)sender).DataContext);
+
+    private async Task DevelopAsync(InstalledApp? app)
     {
-        var dialog = new RequestWindow { Owner = this };
+        var dialog = app == null ? new RequestWindow() : new RequestWindow(app);
+        dialog.Owner = this;
         if (dialog.ShowDialog() != true) return;
         CreateButton.IsEnabled = false;
         try
         {
-            await library.CreateAsync(dialog.AppName.Text, dialog.Requirements.Text, message => Status.Text = message);
+            void Report(string message) => Status.Text = message;
+            if (app == null)
+                await library.CreateAsync(dialog.AppName.Text, dialog.Requirements.Text, Report);
+            else
+                await library.EditAsync(app, dialog.Requirements.Text, Report);
             Refresh();
         }
         catch (Exception ex)
