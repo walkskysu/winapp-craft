@@ -1,4 +1,4 @@
-Unicode true
+﻿Unicode true
 RequestExecutionLevel user
 !include MUI2.nsh
 !include LogicLib.nsh

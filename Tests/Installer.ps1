@@ -1,5 +1,13 @@
 param([string]$InstallerPath)
 $ErrorActionPreference = 'Stop'
+# Model a build machine with a Western ANSI code page. A Unicode BOM takes
+# precedence over the fallback encoding, as it does for makensis.
+$setupScript = Join-Path $PSScriptRoot '..\Installer\Setup.nsi'
+$source = [IO.File]::ReadAllText($setupScript, [Text.Encoding]::GetEncoding(1252))
+$launchLabel = [char]0x542F + [string][char]0x52A8 + ' WinApp Craft'
+if (!$source.Contains(('!define MUI_FINISHPAGE_RUN_TEXT "{0}"' -f $launchLabel))) {
+    throw 'The installer finish-page launch label did not decode correctly.'
+}
 $stage = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid())
 try {
     New-Item -ItemType Directory -Path $stage | Out-Null
