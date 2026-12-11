@@ -9,8 +9,7 @@ public partial class MainWindow : Window
     [STAThread]
     public static void Main() => new Application().Run(new MainWindow());
 
-    private readonly Library library = new(Path.Combine(Environment.GetFolderPath(
-        Environment.SpecialFolder.LocalApplicationData), "WinAppCraft", "Apps"));
+    private readonly Library library = new(Path.Combine(AppContext.BaseDirectory, "apps"));
 
     public MainWindow()
     {

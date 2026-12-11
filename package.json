@@ -1,1 +1,1 @@
-{"name":"winapp-craft","private":true,"scripts":{"test":"dotnet run --project Tests"}}
+{"name":"winapp-craft","private":true,"scripts":{"test":"dotnet run --project Tests && powershell -NoProfile -ExecutionPolicy Bypass -File Tests/Installer.ps1","build:installer":"powershell -NoProfile -ExecutionPolicy Bypass -File Installer/build.ps1"}}

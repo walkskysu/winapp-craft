@@ -48,7 +48,7 @@ public class Library(string root)
                 await Run(directory, Path.Combine(Environment.SystemDirectory, "cmd.exe"),
                     ["/d", "/c", "codex.cmd", .. args], prompt);
             status("正在编译应用…");
-            await Run(directory, "dotnet", ["publish", "CraftApp.csproj", "-c", "Release", "-o", "release"]);
+            await Run(directory, "dotnet", ["publish", "CraftApp.csproj", "-c", "Release", "-p:UseAppHost=true", "-o", "release"]);
             if (!File.Exists(new InstalledApp(name, directory).Executable))
                 throw new IOException("构建未生成 CraftApp.exe");
             File.WriteAllText(Path.Combine(directory, "title.tmp"), name.Trim());
