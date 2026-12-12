@@ -1,5 +1,7 @@
 using Craft;
 using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 RequestWindowTests.Run();
 
@@ -59,25 +61,36 @@ try
     try
     {
         var shim = Path.Combine(bin, "codex.cmd");
-        File.WriteAllText(shim, """
+        var fixture = new PngBitmapEncoder();
+        fixture.Frames.Add(BitmapFrame.Create(BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32,
+            null, Enumerable.Repeat((byte)255, 64 * 64 * 4).ToArray(), 64 * 4)));
+        using (var stream = File.Create(Path.Combine(bin, "fixture.png"))) fixture.Save(stream);
+        const string receivePrompt = """
             @echo off
             "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "$f = [IO.File]::Create('received.txt'); [Console]::OpenStandardInput().CopyTo($f); $f.Dispose()"
-            exit /b %errorlevel%
-            """);
+            """ + "\r\n";
+        File.WriteAllText(shim, receivePrompt + """copy /y "%~dp0fixture.png" CraftApp-icon.png > nul""");
         const string request = "显示一个带有 & 和 | 的窗口";
         await library.CreateAsync("新应用", request, Console.WriteLine);
         var app = library.List().Single(item => item.Name == "新应用");
         if (Path.GetFileName(app.Directory) != app.Name) throw new Exception("Project directory lost its name");
         var received = File.ReadAllText(Path.Combine(app.Directory, "received.txt"));
-        if (!received.Contains(request)) throw new Exception("Codex did not receive the request");
+        if (!new[] { request, app.Name, "$imagegen", "CraftApp-icon.png" }.All(received.Contains))
+            throw new Exception("Codex did not receive the request and app-specific icon instructions");
+        var iconPath = Path.Combine(app.Directory, "CraftApp.ico");
+        var icon = File.ReadAllBytes(iconPath);
+        var firstSize = BitConverter.ToInt32(icon, 14);
+        var firstOffset = BitConverter.ToInt32(icon, 18);
+        if (app.Icon is not BitmapSource { PixelWidth: 48 } ||
+            File.ReadAllBytes(app.Executable).AsSpan().IndexOf(icon.AsSpan(firstOffset, firstSize)) < 0)
+            throw new Exception("Generated icon missing from the catalog or published executable");
         const string revision = "添加导出 & 预览功能";
         // Simulate an agent modifying the existing window; publish still uses the real SDK.
         var window = Path.Combine(app.Directory, "MainWindow.xaml");
         var originalWindow = File.ReadAllText(window);
         File.AppendAllText(window, "\n<!-- existing project -->");
         File.AppendAllText(Path.Combine(app.Directory, "release", "notes.txt"), "用户数据");
-        File.WriteAllText(shim, File.ReadAllText(shim).Replace("exit /b %errorlevel%",
-            """echo ^<^!-- edited window --^> >> MainWindow.xaml"""));
+        File.WriteAllText(shim, receivePrompt + """echo ^<^!-- edited window --^> >> MainWindow.xaml""");
         await library.EditAsync(app, revision, Console.WriteLine);
         var editedWindow = File.ReadAllText(window);
         var history = File.ReadAllText(Path.Combine(app.Directory, "requirements.txt"));
@@ -85,7 +98,7 @@ try
             !editedWindow.Contains("edited window") || !history.Contains(request) || !history.Contains(revision) ||
             !File.ReadAllText(Path.Combine(app.Directory, "received.txt")).Contains(revision) ||
             File.ReadAllText(Path.Combine(app.Directory, "release", "notes.txt")) != "用户数据" ||
-            !library.List().Contains(app) || library.List().Count() != 3)
+            !File.ReadAllBytes(iconPath).SequenceEqual(icon) || !library.List().Contains(app) || library.List().Count() != 3)
             throw new Exception("Edit did not update the selected app in place or preserve its data");
 
         // A partially modified project that fails compilation must never replace the installed one.
@@ -101,6 +114,13 @@ try
         if (File.ReadAllText(window) != editedWindow || File.ReadAllText(Path.Combine(app.Directory, "requirements.txt")) != history ||
             !File.ReadAllBytes(assembly).SequenceEqual(built) || !library.List().Contains(app))
             throw new Exception("Failed edit damaged the installed app");
+        File.WriteAllText(shim, "@echo off\r\nmore > nul\r\nexit /b 0\r\n");
+        try
+        {
+            await library.CreateAsync("缺少图标", request, Console.WriteLine);
+            throw new Exception("Creation without generated artwork was accepted");
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("imagegen")) { }
         File.WriteAllText(shim, "@echo off\r\nmore > nul\r\nexit /b 7\r\n");
         try
         {
