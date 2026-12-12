@@ -2,12 +2,13 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace Craft;
 
 public record InstalledApp(string Name, string Directory)
 {
-    public System.Windows.Media.DrawingImage Icon => AppIcon.FromId(Path.GetFileName(Directory));
+    public System.Windows.Media.ImageSource Icon => AppIcon.ForProject(Directory);
     public string Executable => Path.Combine(Directory, "release", "CraftApp.exe");
     public void Launch() => Process.Start(new ProcessStartInfo(Executable)
     {
@@ -39,8 +40,10 @@ public class Library(string root)
             File.WriteAllText(Path.Combine(directory, "requirements.txt"), request);
             status("正在创建 WPF 工程…");
             await Run(directory, "dotnet", ["new", "wpf", "-n", "CraftApp", "-o", ".", "--no-restore"]);
-            var prompt = "请在当前目录实现下面的 Windows 应用。使用已有的 C#/.NET WPF 工程 CraftApp.csproj，保持程序集名 CraftApp。\n" + request;
-            await ImplementAsync(directory, prompt, status);
+            var prompt = $"请在当前目录实现 Windows 应用「{name.Trim()}」。使用已有的 C#/.NET WPF 工程 CraftApp.csproj，保持程序集名 CraftApp。\n" +
+                $"使用 Codex 内建的 $imagegen skill，根据应用名称和需求生成专属的方形透明背景图标，将生成的 PNG 保存为工程根目录的 {AppIcon.Artwork}。" +
+                "平台会在编译时嵌入图标，各窗口使用默认的程序集图标。\n应用需求：\n" + request;
+            await ImplementAsync(directory, prompt, status, createIcon: true);
             File.WriteAllText(Path.Combine(directory, "title.tmp"), name.Trim());
             File.Move(Path.Combine(directory, "title.tmp"), Path.Combine(directory, "title.txt"));
         }
@@ -143,7 +146,7 @@ public class Library(string root)
         }
     }
 
-    private static async Task ImplementAsync(string directory, string prompt, Action<string> status)
+    private static async Task ImplementAsync(string directory, string prompt, Action<string> status, bool createIcon = false)
     {
         status("Codex 正在实现需求…");
         string[] args = ["exec", "--sandbox", "workspace-write", "--skip-git-repo-check", "-"];
@@ -154,6 +157,19 @@ public class Library(string root)
         else
             await Run(directory, Path.Combine(Environment.SystemDirectory, "cmd.exe"),
                 ["/d", "/c", "codex.cmd", .. args], prompt);
+        if (createIcon)
+        {
+            status("正在准备应用图标…");
+            await Task.Run(() =>
+            {
+                AppIcon.CreateWindowsIcon(directory);
+                var projectPath = Path.Combine(directory, "CraftApp.csproj");
+                var project = XDocument.Load(projectPath);
+                var ns = project.Root!.Name.Namespace;
+                project.Root.Add(new XElement(ns + "PropertyGroup", new XElement(ns + "ApplicationIcon", AppIcon.WindowsIcon)));
+                project.Save(projectPath);
+            });
+        }
         status("正在编译应用…");
         await Run(directory, "dotnet", ["publish", "CraftApp.csproj", "-c", "Release", "-p:UseAppHost=true", "-o", "release"]);
         if (!File.Exists(Path.Combine(directory, "release", "CraftApp.exe")))
