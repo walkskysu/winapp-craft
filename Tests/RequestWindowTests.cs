@@ -38,7 +38,7 @@ internal static class RequestWindowTests
                 positions.Add(item.TranslatePoint(new Point(), catalog));
                 var elements = Descendants(item).ToList();
                 if (elements.OfType<Image>().Single().Source is not DrawingImage icon || icon.Width <= 0 ||
-                    !elements.OfType<Button>().Select(button => button.Content).SequenceEqual(new[] { "启动", "编辑" }) ||
+                    !elements.OfType<Button>().Select(button => button.Content).SequenceEqual(new[] { "启动", "编辑", "需求历史", "删除" }) ||
                     elements.OfType<Button>().Any(button => !ReferenceEquals(button.DataContext, app)))
                     throw new Exception("A card is missing its icon or its app-specific actions");
             }

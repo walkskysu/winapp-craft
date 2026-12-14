@@ -52,6 +52,29 @@ try
     if (apps.Length != 2 || apps.Any(app => app.Name != "同名应用") ||
         apps.Select(app => app.Executable).Distinct().Count() != 2)
         throw new Exception("Catalog did not preserve independent, completed applications");
+
+    var legacy = apps[0];
+    const string previous = "初始需求\n\n修改需求：\n旧修改";
+    File.WriteAllText(Path.Combine(legacy.Directory, "requirements.txt"), previous);
+    if (legacy.History().Single().Text != previous || apps[1].History().Length != 0)
+        throw new Exception("Legacy history was lost or shared between same-name apps");
+    const string multiline = "新需求\n\n修改需求：\n保留原文";
+    try
+    {
+        await library.EditAsync(legacy, multiline, _ =>
+        {
+            try
+            {
+                library.Delete(legacy);
+                throw new Exception("Deleted a project during editing");
+            }
+            catch (IOException) { }
+            throw new OperationCanceledException();
+        });
+    }
+    catch (OperationCanceledException) { }
+    if (legacy.History() is not [{ Text: previous, SubmittedAt: null }, { Text: multiline, SubmittedAt: not null }])
+        throw new Exception("Legacy migration lost a submission");
     // Exercise the real SDK template and publish pipeline without an online agent.
     var bin = root.CreateSubdirectory("tools").FullName;
     var sdk = Environment.GetEnvironmentVariable("PATH").Split(Path.PathSeparator)
@@ -111,6 +134,9 @@ try
             throw new Exception("Failed build was accepted");
         }
         catch (InvalidOperationException ex) when (ex.Message.Contains("退出码")) { }
+        if (library.List().Single(item => item == app).History() is not
+            [{ Kind: "创建", Text: request, SubmittedAt: not null }, { Kind: "修改", Text: revision }, { Text: "无法编译" }])
+            throw new Exception("Creation, successful and failed edits were not recorded in order");
         if (File.ReadAllText(window) != editedWindow || File.ReadAllText(Path.Combine(app.Directory, "requirements.txt")) != history ||
             !File.ReadAllBytes(assembly).SequenceEqual(built) || !library.List().Contains(app))
             throw new Exception("Failed edit damaged the installed app");
@@ -129,6 +155,15 @@ try
         }
         catch (InvalidOperationException ex) when (ex.Message.Contains("退出码 7")) { }
         if (library.List().Count() != 3) throw new Exception("Failed generation changed catalog");
+        try
+        {
+            library.Delete(new InstalledApp(app.Name, Path.Combine(root.FullName, ".edits")));
+            throw new Exception("Internal directory accepted for deletion");
+        }
+        catch (IOException) { }
+        library.Delete(legacy);
+        if (Directory.Exists(legacy.Directory) || !library.List().ToHashSet().SetEquals([apps[1], app]))
+            throw new Exception("Deletion did not isolate the selected project");
     }
     finally { Environment.SetEnvironmentVariable("PATH", previousPath); }
     Console.WriteLine("Catalog, validation, agent failure and WPF publish checks passed.");
