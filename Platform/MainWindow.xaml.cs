@@ -36,6 +36,45 @@ public partial class MainWindow : Window
     private async void Edit(object sender, RoutedEventArgs e) =>
         await DevelopAsync((InstalledApp)((Button)sender).DataContext);
 
+    private void ShowHistory(object sender, RoutedEventArgs e)
+    {
+        var app = (InstalledApp)((Button)sender).DataContext;
+        try
+        {
+            var entries = app.History();
+            new Window
+            {
+                Owner = this, Title = $"需求提交记录（含未成功的提交） — {app.Name}",
+                Width = 560, Height = 440, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = new TextBox
+                {
+                    IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(16),
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    Text = entries.Length == 0 ? "暂无需求记录" : string.Join("\n\n", entries.Select(
+                        (entry, index) => $"{index + 1}. {entry.Kind}  {entry.SubmittedAt:yyyy-MM-dd HH:mm:ss}\n{entry.Text}"))
+                }
+            }.ShowDialog();
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "读取需求历史失败"); }
+    }
+
+    private async void Delete(object sender, RoutedEventArgs e)
+    {
+        var app = (InstalledApp)((Button)sender).DataContext;
+        if (MessageBox.Show(this, $"永久删除「{app.Name}」？\n{app.Directory}\n\n工程、需求历史和目录内的用户数据都将删除，无法撤销。",
+            "删除应用", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+        CreateButton.IsEnabled = false;
+        Status.Text = "正在删除应用…";
+        try { await Task.Run(() => library.Delete(app)); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "删除应用时出错"); }
+        finally
+        {
+            CreateButton.IsEnabled = true;
+            Refresh();
+        }
+    }
+
     private async Task DevelopAsync(InstalledApp? app)
     {
         var dialog = app == null ? new RequestWindow() : new RequestWindow(app);

@@ -23,6 +23,11 @@
         <Button Content="启动" Click="Launch" Padding="8,5" Background="#195849" Foreground="White" BorderThickness="0"/>
         <Button Grid.Column="1" Content="编辑" Click="Edit" Padding="8,5" Margin="8,0,0,0"/>
        </Grid>
+       <Grid Margin="0,8,0,0">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Button Content="需求历史" Click="ShowHistory" Padding="4,5"/>
+        <Button Grid.Column="1" Content="删除" Click="Delete" Padding="8,5" Margin="8,0,0,0" Foreground="#A42727"/>
+       </Grid>
       </StackPanel>
      </Border>
     </DataTemplate></ItemsControl.ItemTemplate>

@@ -1,13 +1,36 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace Craft;
 
+public record FeatureRequest(DateTimeOffset? SubmittedAt, string Kind, string Text);
+
 public record InstalledApp(string Name, string Directory)
 {
+    public FeatureRequest[] History()
+    {
+        var file = Path.Combine(Directory, "requests.json");
+        if (File.Exists(file))
+            return JsonSerializer.Deserialize<FeatureRequest[]>(File.ReadAllText(file))
+                ?? throw new InvalidDataException("需求记录格式错误");
+
+        // Older projects used free-form text with no reliable entry boundaries.
+        var legacy = Path.Combine(Directory, "requirements.txt");
+        return File.Exists(legacy) ? [new(null, "旧版需求", File.ReadAllText(legacy))] : [];
+    }
+
+    internal static void SaveHistory(string directory, FeatureRequest[] entries)
+    {
+        var file = Path.Combine(directory, "requests.json");
+        var temp = file + "." + Guid.NewGuid().ToString("N");
+        File.WriteAllText(temp, JsonSerializer.Serialize(entries));
+        File.Move(temp, file, true);
+    }
+
     public System.Windows.Media.ImageSource Icon => AppIcon.ForProject(Directory);
     public string Executable => Path.Combine(Directory, "release", "CraftApp.exe");
     public void Launch() => Process.Start(new ProcessStartInfo(Executable)
@@ -37,6 +60,8 @@ public class Library(string root)
         var directory = CreateProjectDirectory(name);
         try
         {
+            FeatureRequest[] history = [new(DateTimeOffset.Now, "创建", request)];
+            InstalledApp.SaveHistory(directory, history);
             File.WriteAllText(Path.Combine(directory, "requirements.txt"), request);
             status("正在创建 WPF 工程…");
             await Run(directory, "dotnet", ["new", "wpf", "-n", "CraftApp", "-o", ".", "--no-restore"]);
@@ -44,6 +69,7 @@ public class Library(string root)
                 $"使用 Codex 内建的 $imagegen skill，根据应用名称和需求生成专属的方形透明背景图标，将生成的 PNG 保存为工程根目录的 {AppIcon.Artwork}。" +
                 "平台会在编译时嵌入图标，各窗口使用默认的程序集图标。\n应用需求：\n" + request;
             await ImplementAsync(directory, prompt, status, createIcon: true);
+            InstalledApp.SaveHistory(directory, history);
             File.WriteAllText(Path.Combine(directory, "title.tmp"), name.Trim());
             File.Move(Path.Combine(directory, "title.tmp"), Path.Combine(directory, "title.txt"));
         }
@@ -92,13 +118,42 @@ public class Library(string root)
         }
     }
 
+    private FileStream LockProject(InstalledApp app)
+    {
+        var id = Path.GetFileName(app.Directory);
+        if (id.Equals(".edits", StringComparison.OrdinalIgnoreCase) ||
+            !Directory.EnumerateDirectories(root).Contains(app.Directory, StringComparer.Ordinal) ||
+            File.GetAttributes(app.Directory).HasFlag(FileAttributes.ReparsePoint))
+            throw new IOException("无效的应用目录");
+        var edits = Directory.CreateDirectory(Path.Combine(root, ".edits")).FullName;
+        if (File.GetAttributes(edits).HasFlag(FileAttributes.ReparsePoint))
+            throw new IOException("无效的临时目录");
+        return new FileStream(Path.Combine(edits, id + ".lock"), FileMode.OpenOrCreate,
+            FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+    }
+
+    public void Delete(InstalledApp app)
+    {
+        using var editLock = LockProject(app);
+        if (!File.Exists(app.Executable) || File.ReadAllText(Path.Combine(app.Directory, "title.txt")) != app.Name)
+            throw new IOException("应用已发生变化，请刷新后重试。");
+        // Detach the entire project before removing files so a partial cleanup cannot leave a broken card.
+        var retired = Path.Combine(root, ".edits", Guid.NewGuid().ToString("N"));
+        Directory.Move(app.Directory, retired);
+        try { Directory.Delete(retired, true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException($"应用已移除，部分文件未能清理：{retired}\n{ex.Message}", ex);
+        }
+    }
+
     public async Task EditAsync(InstalledApp app, string request, Action<string> status)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(request);
-        var edits = Directory.CreateDirectory(Path.Combine(root, ".edits")).FullName;
-        var id = Path.GetFileName(app.Directory);
-        using var editLock = new FileStream(Path.Combine(edits, id + ".lock"), FileMode.OpenOrCreate,
-            FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+        using var editLock = LockProject(app);
+        FeatureRequest[] history = [.. app.History(), new(DateTimeOffset.Now, "修改", request)];
+        InstalledApp.SaveHistory(app.Directory, history);
+        var edits = Path.GetDirectoryName(editLock.Name)!;
         var work = Directory.CreateDirectory(Path.Combine(edits, Guid.NewGuid().ToString("N"))).FullName;
         var project = Path.Combine(work, "project");
         var backup = Path.Combine(work, "previous");
@@ -110,6 +165,7 @@ public class Library(string root)
             var original = File.Exists(requirements) ? File.ReadAllText(requirements) : "";
             var prompt = "请修改当前目录的已有 WPF 工程 CraftApp.csproj，保留未涉及的功能和程序集名 CraftApp。\n修改需求：\n" + request;
             await ImplementAsync(project, prompt, status);
+            InstalledApp.SaveHistory(project, history);
             File.WriteAllText(requirements, original + "\n\n修改需求：\n" + request);
             File.WriteAllText(Path.Combine(project, "title.txt"), app.Name);
 
