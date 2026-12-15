@@ -12,21 +12,49 @@
    <ItemsControl x:Name="Apps" IsEnabled="{Binding IsEnabled, ElementName=CreateButton}">
     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
     <ItemsControl.ItemTemplate><DataTemplate>
-     <Border Width="210" Margin="0,0,12,12" Padding="16" Background="White"
+     <Border Width="210" Margin="0,0,12,12" Padding="12,16" Background="White"
              CornerRadius="10" BorderThickness="1" BorderBrush="#D5DEDA">
       <StackPanel>
        <Image Source="{Binding Icon}" Width="44" Height="44" HorizontalAlignment="Left"/>
        <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="16" Foreground="#172C25"
                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,12,0,16"/>
-       <Grid>
-        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-        <Button Content="启动" Click="Launch" Padding="8,5" Background="#195849" Foreground="White" BorderThickness="0"/>
-        <Button Grid.Column="1" Content="编辑" Click="Edit" Padding="8,5" Margin="8,0,0,0"/>
-       </Grid>
-       <Grid Margin="0,8,0,0">
-        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-        <Button Content="需求历史" Click="ShowHistory" Padding="4,5"/>
-        <Button Grid.Column="1" Content="删除" Click="Delete" Padding="8,5" Margin="8,0,0,0" Foreground="#A42727"/>
+       <Grid Height="30">
+        <Grid.Resources>
+         <Style TargetType="Button">
+          <Setter Property="Background" Value="#EDF3F1"/>
+          <Setter Property="Foreground" Value="#195849"/>
+          <Setter Property="Template">
+           <Setter.Value>
+            <ControlTemplate TargetType="Button">
+             <Border Background="{TemplateBinding Background}" CornerRadius="6">
+              <Grid>
+               <Border x:Name="Shade" CornerRadius="6" Background="Black" Opacity="0"/>
+               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Grid>
+             </Border>
+             <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+               <Setter TargetName="Shade" Property="Opacity" Value="0.07"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+               <Setter TargetName="Shade" Property="Opacity" Value="0.15"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+               <Setter Property="Opacity" Value="0.5"/>
+              </Trigger>
+             </ControlTemplate.Triggers>
+            </ControlTemplate>
+           </Setter.Value>
+          </Setter>
+         </Style>
+        </Grid.Resources>
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition/><ColumnDefinition/><ColumnDefinition Width="1.6*"/><ColumnDefinition/>
+        </Grid.ColumnDefinitions>
+        <Button Content="启动" Click="Launch" Background="#195849" Foreground="White"/>
+        <Button Grid.Column="1" Content="编辑" Click="Edit" Margin="4,0,0,0"/>
+        <Button Grid.Column="2" Content="需求历史" Click="ShowHistory" Margin="4,0,0,0"/>
+        <Button Grid.Column="3" Content="删除" Click="Delete" Margin="4,0,0,0" Background="#FFF1F0" Foreground="#A42727"/>
        </Grid>
       </StackPanel>
      </Border>
