@@ -37,10 +37,23 @@ internal static class RequestWindowTests
                 var item = (ContentPresenter)catalog.ItemContainerGenerator.ContainerFromItem(app);
                 positions.Add(item.TranslatePoint(new Point(), catalog));
                 var elements = Descendants(item).ToList();
+                var actions = elements.OfType<Button>().ToArray();
                 if (elements.OfType<Image>().Single().Source is not DrawingImage icon || icon.Width <= 0 ||
-                    !elements.OfType<Button>().Select(button => button.Content).SequenceEqual(new[] { "启动", "编辑", "需求历史", "删除" }) ||
-                    elements.OfType<Button>().Any(button => !ReferenceEquals(button.DataContext, app)))
+                    !actions.Select(button => button.Content).SequenceEqual(new[] { "启动", "编辑", "需求历史", "删除" }) ||
+                    actions.Any(button => !ReferenceEquals(button.DataContext, app)))
                     throw new Exception("A card is missing its icon or its app-specific actions");
+
+                var card = (Border)VisualTreeHelper.GetChild(item, 0);
+                var rowTop = actions[0].TranslatePoint(new Point(), card).Y;
+                double previousRight = 0;
+                foreach (var action in actions)
+                {
+                    var origin = action.TranslatePoint(new Point(), card);
+                    if (!action.IsVisible || action.ActualHeight <= 0 || origin.Y != rowTop ||
+                        origin.X <= previousRight || origin.X + action.ActualWidth > card.ActualWidth)
+                        throw new Exception($"Card action {action.Content} must fit in a single spaced row");
+                    previousRight = origin.X + action.ActualWidth;
+                }
             }
             if (positions[1].X <= positions[0].X || positions[1].Y != positions[0].Y ||
                 positions[2].X != positions[0].X || positions[2].Y <= positions[0].Y)
