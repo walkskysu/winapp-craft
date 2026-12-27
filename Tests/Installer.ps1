@@ -50,6 +50,8 @@ try {
     $entry = $hkcu.OpenSubKey($key)
     $launcher = Join-Path $root 'WinAppCraft.exe'
     $uninstaller = Join-Path $root 'Uninstall.exe'
+    node "$PSScriptRoot\InstallerIcon.js" $InstallerPath $launcher
+    if ($LASTEXITCODE) { throw 'Installer or launcher icon check failed' }
     if (!$entry -or $entry.GetValue('InstallLocation') -ne $root -or
         $entry.GetValue('DisplayIcon') -ne $launcher -or
         $entry.GetValue('UninstallString') -ne ('"{0}"' -f $uninstaller)) {
