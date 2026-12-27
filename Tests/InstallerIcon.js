@@ -13,7 +13,13 @@ for (let i = 0; i < icon.readUInt16LE(4); i++) {
     const offset = icon.readUInt32LE(entry + 12);
     assert.equal(icon[entry], icon[entry + 1], 'Expected a square icon');
     assert.ok(length > 0 && offset + length <= icon.length, `Invalid ${size}px icon data`);
-    frames.set(size, icon.subarray(offset, offset + length));
+    const frame = icon.subarray(offset, offset + length);
+    // Check the embedded PNG itself, since Windows selects a frame by its ICO entry.
+    assert.equal(frame.toString('ascii', 12, 16), 'IHDR', `Missing ${size}px PNG header`);
+    assert.equal(frame.readUInt32BE(16), size, `Wrong width for ${size}px icon`);
+    assert.equal(frame.readUInt32BE(20), size, `Wrong height for ${size}px icon`);
+    assert.equal(frame[25], 6, `Expected an RGBA PNG for the ${size}px icon`);
+    frames.set(size, frame);
 }
 assert.deepEqual(new Set(frames.keys()), sizes, 'Unexpected WinAppCraft icon sizes');
 
